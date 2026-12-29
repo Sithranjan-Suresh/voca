@@ -1,101 +1,78 @@
-# Voca — engineering_spec.md
+# Voca: engineering spec
 
-**No code. Design only.** This spec is written so an engineer can implement without making further architecture decisions. Entire stack is free-tier — no paid API keys, no paid hosting, no paid TTS.
+This is the planning document from the CTRL-V Hackathon. It covers design only and contains no code. An engineer should be able to build from it without making further architecture decisions. For how the app works today, see the [README](README.md).
 
----
+The whole stack is on free tiers, with no paid API keys, hosting or speech.
 
-## 1. Overall Architecture
+## 1. Architecture
 
-```
-┌─────────────────────────────┐
-│         Browser (User)       │
-│  React SPA (Frontend)        │
-│  - Concept tap UI            │
-│  - Profile toggle            │
-│  - Web Speech API (TTS)      │  ← runs entirely client-side, no external call
-└──────────────┬───────────────┘
-               │ HTTPS (fetch)
-               ▼
-┌─────────────────────────────┐
-│   FastAPI Backend (Render/   │
-│   Railway free tier)         │
-│  - /generate endpoint        │
-│  - Profile data (static/     │
-│    in-memory, seeded)        │
-│  - Prompt construction       │
-└──────────────┬───────────────┘
-               │ HTTPS
-               ▼
-┌─────────────────────────────┐
-│      Groq API (free tier)    │
-│  LLM inference                │
-│  (e.g., Llama 3.x model       │
-│  served via Groq)             │
-└───────────────────────────────┘
-```
+1. **Browser:** a React single-page app with the concept grid, profile toggle and speech. Speech uses the Web Speech API and runs entirely in the browser.
+2. **Backend:** a FastAPI server on Render or Railway's free tier. The browser calls it over HTTPS. It has the `/generate` endpoint, the static profile data and the prompt construction.
+3. **Groq API (free tier):** the backend calls it over HTTPS to run a Llama 3.x model.
 
-**Why this shape:** Only one network hop out of the user's control (frontend → backend → Groq). TTS is entirely client-side via the browser's native Web Speech API, which eliminates a third-party dependency, eliminates cost, and eliminates a failure point that would otherwise sit directly in the demo's most important moment (the spoken output).
+Everything runs through one chain, from frontend to backend to Groq. Keeping speech in the browser costs nothing and removes a third-party service from the most important moment of the demo, when the sentence is spoken.
 
-**No database is required for hackathon scope.** Profiles are a small, fixed set (2 demo profiles) that can live as a static JSON structure in the backend — this avoids provisioning, seeding, and connecting a database under time pressure, and removes an entire category of live-demo failure risk.
+**The hackathon version needs no database.** Two demo profiles can live as static data in the backend. That avoids setting up, seeding and connecting a database under time pressure, and removes one more thing that could fail in a live demo.
 
----
+## 2. Data model
 
-## 2. Data Model
-
-No persistent database. Two in-memory/static data structures, defined as backend constants (conceptually — no code, just shape):
+Nothing is stored permanently. Two static structures are defined as backend constants. Only their shape is shown here.
 
 ### Profile
+
 ```
 Profile {
   id: string                 // e.g. "alex", "jordan"
   display_name: string       // e.g. "Alex"
-  phrasing_style: string     // "formal" | "casual"  -- drives prompt instruction
-  common_contact: string     // e.g. "my roommate Sam" -- injected as example context
-  sample_phrases: string[]   // 2-3 short example sentences in this profile's voice,
-                              // used as few-shot grounding in the prompt (see §5)
+  phrasing_style: string     // "formal" | "casual", drives the prompt instruction
+  common_contact: string     // e.g. "my roommate Sam", added as example context
+  sample_phrases: string[]   // 2 or 3 short sentences in this profile's voice,
+                             // used as few-shot examples in the prompt (see section 5)
 }
 ```
 
 ### ConceptTag
+
 ```
 ConceptTag {
   id: string          // e.g. "friend", "coffee", "tomorrow"
   category: string    // "People" | "Food" | "Places" | "Needs" | "Health" | "Emotions"
-  label: string        // display label, e.g. "Friend"
-  icon: string          // emoji or icon reference for frontend rendering
+  label: string       // display label, e.g. "Friend"
+  icon: string        // emoji or icon reference for the frontend
 }
 ```
 
-Concept tags are defined as a static, seeded list (minimum 6 categories × 4–6 tags each = 24–36 total tags), shipped as a JSON constant either in the frontend directly or served from a lightweight `/concepts` backend endpoint (either is acceptable — frontend-embedded is simpler and removes a network call, and is the recommended choice given no personalization or dynamism is needed for tag data).
+Concepts are a static list with at least 6 categories of 4 to 6 tags each, or 24 to 36 in total. They can be embedded in the frontend or served from a small `/concepts` endpoint. Embedding is recommended. It is simpler and saves a network call, and concept data doesn't change per user.
 
-### GenerationRequest / GenerationResponse (API contract, not stored data — see §3)
+The request and response shapes for `/generate` are in section 3. They aren't stored.
 
----
-
-## 3. API Design
+## 3. API design
 
 ### Base URL
-Backend deployed on Render or Railway free tier, e.g. `https://voca-api.onrender.com`.
 
-### Auth Strategy
-**None required.** This is a single-user, no-login hackathon demo. No auth layer, no API keys exposed to the frontend. The Groq API key lives only as a backend environment variable, never sent to or accessible from the client.
+The backend runs on Render or Railway's free tier, for example `https://voca-api.onrender.com`.
 
-### Endpoints
+### Authentication
 
-#### `POST /generate`
-Generates 2–3 sentence options from tapped concepts and active profile.
+**None.** This is a single-user demo with no login. The Groq API key is an environment variable on the backend and is never sent to the browser.
+
+### `POST /generate`
+
+Returns 2 or 3 sentence options for the tapped concepts and active profile.
 
 **Request body:**
+
 ```json
 {
   "profile_id": "alex",
   "concept_ids": ["friend", "coffee", "tomorrow"],
-  "excluded_sentences": []   // optional, populated on correction re-generation
-                              // to avoid returning a previously rejected sentence
+  "excluded_sentences": []   // optional, filled in when the user rejects a sentence
+                             // so it isn't returned again
 }
 ```
 
-**Response body (200):**
+**Response (200):**
+
 ```json
 {
   "sentences": [
@@ -106,53 +83,59 @@ Generates 2–3 sentence options from tapped concepts and active profile.
 }
 ```
 
-**Error response (4xx/5xx):**
+**Error (4xx/5xx):**
+
 ```json
 {
   "error": "generation_failed",
   "message": "Could not generate a sentence. Please try again."
 }
 ```
-Frontend must handle this by showing the retry state defined in product_spec.md's edge cases — never a blank or frozen screen.
+
+The frontend shows the retry state from the edge cases in product_spec.md. It must never leave a blank or frozen screen.
 
 **Validation:**
-- `concept_ids` must contain at least 2 entries; if fewer, backend returns a 400 with a clear message, and frontend should ideally prevent this request from firing at all (per US-2 acceptance criteria).
-- `profile_id` must match a known seeded profile; if missing/invalid, backend defaults to a fallback profile (e.g., "jordan") rather than erroring, to protect demo continuity.
 
-#### `GET /concepts` (optional — only if concept data is served from backend rather than embedded in frontend)
-Returns the full static concept tag list grouped by category. Recommended to skip this endpoint and embed the data directly in the frontend for one less network dependency during the demo.
+- `concept_ids` needs at least 2 entries. With fewer, the backend returns a 400 and a clear message. The frontend should stop the request before it is sent (see US-2).
+- `profile_id` must match a known profile. If it is missing or invalid, the backend uses a default such as "jordan" so the demo keeps going.
 
-#### `GET /profiles`
-Returns the list of available profiles (id + display_name only, not the full prompt-construction data) so the frontend can render the profile toggle without hardcoding names client-side. Low priority — hardcoding two profile names in the frontend is also acceptable given there are only two.
+### `GET /concepts` (optional)
 
----
+Returns the concept list grouped by category. Only needed if the frontend doesn't embed the data. Embedding is recommended, since it removes a network call during the demo.
 
-## 4. Frontend Architecture
+### `GET /profiles`
 
-**Framework:** React (Create React App or Vite — Vite recommended for faster local dev iteration during the hackathon).
+Returns each profile's id and display name, without the prompt data, so the frontend can draw the toggle. This is low priority. Hardcoding two names in the frontend is also fine.
 
-### Component Hierarchy
+## 4. Frontend
+
+**Framework:** React, with Create React App or Vite. Vite is recommended because it is faster to work with during the hackathon.
+
+### Components
+
 ```
 App
- ├── ProfileToggle              (switches active profile: Alex / Jordan)
- ├── ContrastModeToggle         (switches high-contrast theme)
- ├── CategoryGrid                (renders 6 category tiles)
- │    └── CategoryPanel          (expands on tap, shows concept icons for that category)
- │         └── ConceptIcon       (individual tappable concept, toggles selected state)
- ├── SelectionTray                (shows currently selected concept tags + Generate button)
- ├── GenerationResultPanel
- │    ├── SentenceOption          (one of 2-3 generated sentences)
- │    │    ├── SpeakButton         (triggers Web Speech API playback)
- │    │    └── RejectButton        (👎 triggers regeneration)
- │    └── LoadingState / ErrorState
- └── ToastOrInlineMessage        (e.g., "Select at least 2 ideas")
+  ProfileToggle            switches between Alex and Jordan
+  ContrastModeToggle       switches the high-contrast theme
+  CategoryGrid             shows 6 category tiles
+    CategoryPanel          opens on tap and shows that category's concepts
+      ConceptIcon          one concept, selected or not
+  SelectionTray            selected concepts and the Generate button
+  GenerationResultPanel
+    SentenceOption         one of the 2 or 3 sentences
+      SpeakButton          plays it with the Web Speech API
+      RejectButton         👎 regenerates
+    LoadingState / ErrorState
+  ToastOrInlineMessage     e.g. "Select at least 2 ideas"
 ```
 
 ### Routing
-None required. This is a single-screen application — all state transitions (category expansion, selection, generation, results) happen within one view. No React Router needed; this reduces complexity and demo risk.
 
-### State Management
-Local component state via React's built-in `useState`/`useReducer` is sufficient — no Redux or external state library needed given the app's small surface area. Suggested state shape at the `App` level:
+None. The app is a single screen, and everything from opening a category to showing results happens in one view. Leaving out React Router reduces complexity and demo risk.
+
+### State
+
+React's `useState` or `useReducer` is enough for an app this size. No Redux or other state library is needed. Suggested state in `App`:
 
 ```
 {
@@ -161,88 +144,86 @@ Local component state via React's built-in `useState`/`useReducer` is sufficient
   selectedConceptIds: string[],
   generationStatus: "idle" | "loading" | "success" | "error",
   sentenceOptions: string[],
-  rejectedSentences: string[]   // tracked per generation cycle, passed as
-                                  // excluded_sentences on regeneration requests
+  rejectedSentences: string[]   // kept for each generation cycle and sent as
+                                // excluded_sentences when regenerating
 }
 ```
 
-### Text-to-Speech Integration
-Use the browser-native `SpeechSynthesis` Web Speech API directly in the frontend — zero backend involvement, zero cost, zero external dependency. On `SpeakButton` tap: construct an utterance from the selected sentence text and play it. Because some browsers require a user gesture before allowing audio playback, ensure the speak action is always triggered directly by a tap event (not programmatically after an async delay), satisfying browser autoplay policies and avoiding a silent-failure risk during the live demo.
+### Speech
 
----
+Use the browser's `SpeechSynthesis` API. When the user taps SpeakButton, create an utterance from the sentence and play it. Some browsers only allow audio after a tap, so always start speech directly from the tap event and never after an async delay. Otherwise it could fail silently in the live demo.
 
-## 5. Backend Architecture
+## 5. Backend
 
-**Framework:** FastAPI (Python), chosen for speed of development and because it's already the stack referenced in the original concept doc.
+**Framework:** FastAPI (Python), chosen because it is quick to build with and was already in the original concept document.
 
-### Service Structure
-A minimal, single-service backend — no microservices, no queue, no worker processes. Structure:
+### Structure
+
+One small service, with no queue or worker processes:
 
 ```
-main.py            — FastAPI app instance, route registration
+main.py                  FastAPI app and route registration
 routes/
-  generate.py       — POST /generate handler
-  profiles.py        — GET /profiles handler (optional)
+  generate.py            POST /generate
+  profiles.py            GET /profiles (optional)
 data/
-  profiles.py         — static Profile seed data (Alex, Jordan)
-  concepts.py          — static ConceptTag seed data (only if /concepts endpoint is used)
+  profiles.py            static profiles (Alex, Jordan)
+  concepts.py            static concepts (only if /concepts is used)
 services/
-  prompt_builder.py     — constructs the LLM prompt from concept_ids + profile
-  groq_client.py          — wraps the Groq API call
+  prompt_builder.py      builds the prompt from concept_ids and the profile
+  groq_client.py         calls the Groq API
 ```
 
-### Key Algorithm: Prompt Construction (the core technical bet)
+### Building the prompt
 
-This is the single most important piece of engineering in the project — it is what makes personalization real rather than faked, and it directly determines the Technical Implementation and Innovation scores.
+This is the most important engineering in the project. It makes the personalization real, and the Technical Implementation and Innovation scores depend on it.
 
-**Prompt construction steps:**
-1. Resolve `concept_ids` to their human-readable labels (e.g., `["friend", "coffee", "tomorrow"]` → `["Friend", "Coffee", "Tomorrow"]`).
-2. Resolve `profile_id` to its full Profile object (phrasing_style, common_contact, sample_phrases).
-3. Construct a system prompt that:
-   - Instructs the model to reconstruct a natural, grammatically complete sentence from the given disconnected concept words — explicitly framing this as intent reconstruction for an augmentative communication tool, not open-ended chat.
-   - Includes 5–10 few-shot examples (static, embedded in the prompt template) mirroring the pitch's original examples (Friend/Coffee/Tomorrow → "I'd like to grab coffee with my friend tomorrow," Pain/Left Arm/Now → "My left arm hurts right now," etc.) to anchor output format and tone.
-   - Injects the active profile's `phrasing_style` as an explicit instruction (e.g., "This user prefers formal, polite phrasing such as 'Could you please...'" vs. "This user prefers direct, casual phrasing such as 'Can you...'").
-   - Injects 2–3 of the profile's `sample_phrases` as additional few-shot grounding specific to that profile, so the model has concrete stylistic anchors beyond just an adjective like "formal."
-   - If `excluded_sentences` is non-empty (a correction/regeneration request), explicitly instructs the model not to repeat any of the excluded sentences and to produce a meaningfully different phrasing or interpretation.
-4. Requests 2–3 sentence completions in a single call (via prompt instruction to return multiple numbered options, or via multiple short completions) — favor a single call returning a small JSON array of options over multiple round-trip calls, to protect the ~3 second response time target.
-5. Sends the constructed prompt to Groq's chat completion endpoint using a fast Llama 3.x model (free tier), parses the response into a list of 2–3 sentence strings, and returns them via the `/generate` response contract defined in §3.
+1. Turn `concept_ids` into labels. `["friend", "coffee", "tomorrow"]` becomes `["Friend", "Coffee", "Tomorrow"]`.
+2. Look up the full profile for `profile_id`: phrasing style, common contact and sample phrases.
+3. Write a system prompt that:
+   - Asks the model to reconstruct a natural, complete sentence from separate concept words. It says this is for an augmentative communication tool and isn't open-ended chat.
+   - Includes 5 to 10 fixed examples from the original pitch, such as Friend/Coffee/Tomorrow ("I'd like to grab coffee with my friend tomorrow") and Pain/Left Arm/Now ("My left arm hurts right now"), to set the format and tone.
+   - States the profile's `phrasing_style` as an instruction, for example "This user prefers formal, polite phrasing such as 'Could you please...'" or "This user prefers direct, casual phrasing such as 'Can you...'".
+   - Adds 2 or 3 of the profile's `sample_phrases`, so the model has real examples of the style as well as a word like "formal."
+   - When `excluded_sentences` isn't empty, tells the model not to repeat those sentences and to offer a meaningfully different phrasing or interpretation.
+4. Ask for 2 or 3 sentences in one call. A single call that returns a small JSON array is better than several round trips, given the target of about 3 seconds.
+5. Send the prompt to a fast Llama 3.x model on Groq's free tier, parse the reply into 2 or 3 strings, and return them in the format from section 3.
 
-**Why this matters for judge scrutiny:** because `phrasing_style` and `sample_phrases` are genuinely different per profile and genuinely flow into the prompt sent to the LLM, the personalization is real and inspectable — an engineer or judge could review the prompt construction logic and confirm it isn't a hardcoded per-profile lookup table. This directly protects against the Phase 2 attack ("if a judge asks a probing question, that unravels fast") identified in the earlier feedback review.
+`phrasing_style` and `sample_phrases` differ between profiles and go into the prompt, so an engineer or judge can read the code and confirm there is no hardcoded table of sentences. That answers the Phase 2 criticism: "if a judge asks a probing question, that unravels fast."
 
-### Error Handling
-- Wrap the Groq API call in a try/except; on failure (timeout, rate limit, malformed response), return the standardized error shape from §3 rather than a raw stack trace or an unhandled 500.
-- Set a reasonable request timeout (e.g., 8–10 seconds) on the Groq call so a hung request doesn't stall the demo indefinitely — surface the error/retry state instead.
+### Error handling
 
----
+- Catch failures from Groq, including timeouts, rate limits and malformed replies. Return the error format from section 3, never a stack trace or an unhandled 500.
+- Set a timeout of about 8 to 10 seconds on the Groq call. If it hangs, show the retry state so the demo can continue.
 
-## 6. External Integrations
+## 6. External services
 
-| Integration | Purpose | Cost | Notes |
+| Service | Purpose | Cost | Notes |
 |---|---|---|---|
-| Groq API | LLM inference for sentence generation | Free tier | Backend-only; API key stored as environment variable, never exposed to frontend |
-| Web Speech API (`SpeechSynthesis`) | Text-to-speech output | Free (browser-native) | No API key, no external call — runs entirely in-browser |
-| Vercel or Netlify | Frontend hosting | Free tier | Auto-deploys from GitHub on push; static React build |
-| Render or Railway | Backend hosting | Free tier | Note: free-tier backend hosts may "sleep" after inactivity — see Deployment Strategy below for mitigation |
+| Groq API | Generates sentences | Free tier | Backend only. The key is an environment variable and never reaches the frontend. |
+| Web Speech API (`SpeechSynthesis`) | Speaks sentences | Free, built into browsers | No key and no external call. |
+| Vercel or Netlify | Hosts the frontend | Free tier | Deploys from GitHub on every push. |
+| Render or Railway | Hosts the backend | Free tier | May sleep when idle. See section 7. |
 
-No sponsor APIs apply (CTRL-V has no listed sponsors per the Phase 1 analysis), and no paid service of any kind is required anywhere in this architecture.
+CTRL-V listed no sponsors in the Phase 1 analysis, so no sponsor APIs apply. Nothing here needs a paid service.
 
----
+## 7. Deployment
 
-## 7. Deployment Strategy
+At submission:
 
-**What "submitted and running" looks like:**
-- Frontend: React app built and deployed to Vercel or Netlify free tier, producing a public URL (e.g., `voca-hackathon.vercel.app`) that loads directly with no login.
-- Backend: FastAPI app deployed to Render or Railway free tier, producing a public API URL that the frontend calls for `/generate`.
-- Environment variable `GROQ_API_KEY` set in the backend hosting provider's dashboard — never committed to the repository.
-- CORS configured on the backend to explicitly allow requests from the deployed frontend origin.
+- The React app is on Vercel or Netlify's free tier at a public URL, such as `voca-hackathon.vercel.app`, with no login.
+- The FastAPI app is on Render or Railway's free tier, with a public URL the frontend calls for `/generate`.
+- `GROQ_API_KEY` is set in the backend host's dashboard and never committed.
+- CORS on the backend allows requests from the deployed frontend.
 
-**Free-tier cold-start risk (important):** Render and Railway free tiers commonly spin down an inactive backend after a period of no traffic, causing the first request after idle to take several extra seconds. **Mitigation for demo day:** send a warm-up request to the backend a minute or two before recording or presenting live, so the actual demo's `/generate` call hits an already-warm instance and lands within the ~3 second target. This should be an explicit step in the pre-demo checklist, not left to chance.
+**Cold starts:** Render and Railway's free tiers commonly shut down an idle backend, so the first request afterward takes several extra seconds. Send a warm-up request a minute or two before recording or presenting so the demo stays near the 3-second target. Put this step on the pre-demo checklist.
 
-**Repository structure (single repo, two deployable folders):**
+**Repository:** one repo with two folders that deploy separately.
+
 ```
-/frontend      → deployed to Vercel/Netlify
-/backend       → deployed to Render/Railway
-README.md      → setup instructions, tech stack, link to demo video
+/frontend      deployed to Vercel or Netlify
+/backend       deployed to Render or Railway
+README.md      setup, tech stack and a link to the demo video
 ```
 
-**Submission checklist alignment:** this structure directly supports the CTRL-V required submission materials — GitHub repository link, technologies used list, and a working project link — all satisfied by this deployment without any additional infrastructure work.
+This covers CTRL-V's required materials: a GitHub link, a list of technologies and a working project link.

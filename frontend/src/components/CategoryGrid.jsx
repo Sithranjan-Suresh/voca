@@ -31,7 +31,7 @@ export default function CategoryGrid({ selectedConceptIds, onToggle }) {
   return (
     <section className="category-section" aria-label="Concept categories">
 
-      {/* Emergency — full-width hero tile */}
+      {/* Emergency: full-width tile */}
       {(() => {
         const cat = 'Emergency'
         const isOpen = openCategories.has(cat)
@@ -90,7 +90,7 @@ export default function CategoryGrid({ selectedConceptIds, onToggle }) {
         )
       })()}
 
-      {/* Regular categories — 3-column grid */}
+      {/* Other categories: 3-column grid */}
       <div className="category-grid">
         {regularCategories.map((cat, i) => {
           const isOpen = openCategories.has(cat)

@@ -1,7 +1,7 @@
 from data.concepts import get_labels
 
 FEW_SHOT_EXAMPLES = """
-Example inputs and outputs (for reference — produce the same style of complete, natural sentence):
+Example inputs and outputs (for reference; produce the same style of complete, natural sentence):
 
 Concepts: Friend, Coffee, Tomorrow
 Output 1: I'd like to grab coffee with my friend tomorrow.
@@ -26,7 +26,7 @@ Output 3: I'd like water, please.
 Concepts: Home, Tired, Later
 Output 1: I want to go home and rest later.
 Output 2: I'm feeling tired and would like to head home.
-Output 3: I need to go home — I'm exhausted.
+Output 3: I need to go home. I'm exhausted.
 
 Concepts: Family, Happy, Tomorrow
 Output 1: I'm looking forward to seeing my family tomorrow.
@@ -48,14 +48,14 @@ def build_prompt(concept_ids: list[str], profile: dict, excluded_sentences: list
     if excluded_sentences:
         excluded_str = "\n".join(f'- "{s}"' for s in excluded_sentences)
         exclusion_block = f"""
-IMPORTANT: The user has already seen and rejected the following sentences — do NOT repeat or closely paraphrase any of them:
+IMPORTANT: The user has already seen and rejected the following sentences. Do NOT repeat or closely paraphrase any of them:
 {excluded_str}
 Produce sentences that are meaningfully different in phrasing and structure from those above.
 """
 
     system_prompt = f"""You are an augmentative communication assistant helping a person with expressive aphasia.
 
-Your job is to reconstruct a complete, natural, grammatically correct sentence from a small set of disconnected concept words. The user cannot produce sentences themselves — your sentence IS their voice. It must sound natural, not robotic.
+Your job is to reconstruct a complete, natural, grammatically correct sentence from a small set of disconnected concept words. The user cannot produce sentences themselves. Your sentence IS their voice. It must sound natural, not robotic.
 
 {FEW_SHOT_EXAMPLES}
 
@@ -69,8 +69,9 @@ TASK:
 Given the concepts below, produce exactly 3 distinct sentence options that the user could plausibly mean. Each must:
 - Be a complete, grammatically correct sentence
 - Include all provided concepts naturally
-- Match the user's {style} phrasing style (not generic — sound like the sample phrases above)
+- Match the user's {style} phrasing style (sound like the sample phrases above)
 - Be different from each other in structure or emphasis
+- Use plain punctuation: periods, commas and question marks. Never use dashes between words
 {exclusion_block}
 Return exactly 3 sentences numbered like this, one per line, nothing else:
 1. First complete sentence.

@@ -57,6 +57,12 @@ def post(**body):
         ("Here are three options:", None),
         ("", None),
         ("3.", None),
+        ("1. I need to go home \u2014 I'm tired.", "I need to go home, I'm tired."),
+        ("1. Help me\u2014now!", "Help me, now!"),
+        ("1. Wait -- please \u2013 stop.", "Wait, please, stop."),
+        ("1. Come at 2\u20133 today.", "Come at 2 to 3 today."),
+        ("1. My check-up is today.", "My check-up is today."),
+        ("1. Please stop \u2014", "Please stop"),
     ],
 )
 def test_parse_line(line, expected):
@@ -120,7 +126,7 @@ def test_prompt_uses_profile_and_exclusions():
     maria = build_prompt(["water", "help"], get_profile("alex"), [])
     assert "Marcus" in jake and "Dr. Patel" in maria
     assert "I need water right now." in jake
-    assert "do NOT repeat" in jake and "do NOT repeat" not in maria
+    assert "Do NOT repeat" in jake and "Do NOT repeat" not in maria
 
 
 def test_frontend_and_backend_concepts_match():
