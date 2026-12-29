@@ -38,6 +38,7 @@ EMERGENCY_BLOCK = """
 THIS IS AN EMERGENCY HAPPENING RIGHT NOW. These rules come before the style rules:
 - Every sentence must say what is wrong and ask the listener for immediate help, such as calling 911 or coming right now.
 - Use short, plain words that a stranger understands at once.
+- State only what the concepts say. Never add a symptom, cause or severity the user did not choose. Chest Pain alone must not mention breathing, and must not become "severe" or "acute".
 - Never suggest an appointment, a later time or that it can wait.
 - Keep the user's formal or casual tone only as long as the urgency stays clear.
 """
