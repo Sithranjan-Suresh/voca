@@ -1,4 +1,4 @@
-from data.concepts import get_labels
+from data.concepts import CONCEPT_MAP, get_labels
 
 FEW_SHOT_EXAMPLES = """
 Example inputs and outputs (for reference; produce the same style of complete, natural sentence):
@@ -34,6 +34,14 @@ Output 2: I'll be happy to spend time with my family tomorrow.
 Output 3: Tomorrow I get to see my family, which makes me happy.
 """
 
+EMERGENCY_BLOCK = """
+THIS IS AN EMERGENCY HAPPENING RIGHT NOW. These rules come before the style rules:
+- Every sentence must say what is wrong and ask the listener for immediate help, such as calling 911 or coming right now.
+- Use short, plain words that a stranger understands at once.
+- Never suggest an appointment, a later time or that it can wait.
+- Keep the user's formal or casual tone only as long as the urgency stays clear.
+"""
+
 
 def build_prompt(concept_ids: list[str], profile: dict, excluded_sentences: list[str]) -> str:
     labels = get_labels(concept_ids)
@@ -52,6 +60,9 @@ IMPORTANT: The user has already seen and rejected the following sentences. Do NO
 {excluded_str}
 Produce sentences that are meaningfully different in phrasing and structure from those above.
 """
+
+    is_emergency = any(CONCEPT_MAP[c]["category"] == "Emergency" for c in concept_ids)
+    emergency_block = EMERGENCY_BLOCK if is_emergency else ""
 
     system_prompt = f"""You are an augmentative communication assistant helping a person with expressive aphasia.
 
@@ -72,7 +83,7 @@ Given the concepts below, produce exactly 3 distinct sentence options that the u
 - Match the user's {style} phrasing style (sound like the sample phrases above)
 - Be different from each other in structure or emphasis
 - Use plain punctuation: periods, commas and question marks. Never use dashes between words
-{exclusion_block}
+{emergency_block}{exclusion_block}
 Return exactly 3 sentences numbered like this, one per line, nothing else:
 1. First complete sentence.
 2. Second complete sentence.

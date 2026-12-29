@@ -129,6 +129,13 @@ def test_prompt_uses_profile_and_exclusions():
     assert "Do NOT repeat" in jake and "Do NOT repeat" not in maria
 
 
+def test_only_emergency_ideas_get_the_urgent_rules():
+    maria = get_profile("alex")
+    assert "THIS IS AN EMERGENCY" in build_prompt(["chest_pain"], maria, [])
+    assert "THIS IS AN EMERGENCY" in build_prompt(["water", "help_me"], maria, [])
+    assert "THIS IS AN EMERGENCY" not in build_prompt(["doctor", "scared"], maria, [])
+
+
 def test_frontend_and_backend_concepts_match():
     source = Path(__file__).resolve().parents[2] / "frontend/src/data/concepts.js"
     rows = re.findall(r'id: "(\w+)",\s*label: "([^"]+)",\s*category: "(\w+)"', source.read_text("utf-8"))
