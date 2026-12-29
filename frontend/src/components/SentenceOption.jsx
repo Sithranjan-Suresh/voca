@@ -1,31 +1,10 @@
-import { useState } from 'react'
 import { useTTS } from '../hooks/useTTS'
-
-const SAVED_KEY = 'voca_saved_phrases'
-
-function getSaved() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]')
-    return raw.map(item => typeof item === 'string' ? { text: item, profileId: 'jordan' } : item)
-  } catch { return [] }
-}
-
-function setSaved(list) { localStorage.setItem(SAVED_KEY, JSON.stringify(list)) }
+import { toggleSaved, useSavedPhrases } from '../lib/savedPhrases'
 
 export default function SentenceOption({ sentence, profileId, onReject }) {
   const { speaking, hdActive, speak } = useTTS(profileId)
   const isSpeaking = speaking === sentence
-  const [saved, setSavedState] = useState(() => getSaved().some(item => item.text === sentence))
-
-  function handleSave() {
-    const current = getSaved()
-    const alreadySaved = current.some(item => item.text === sentence)
-    const updated = alreadySaved
-      ? current.filter(item => item.text !== sentence)
-      : [{ text: sentence, profileId }, ...current].slice(0, 20)
-    setSaved(updated)
-    setSavedState(!alreadySaved)
-  }
+  const saved = useSavedPhrases(profileId).some(p => p.text === sentence)
 
   return (
     <div className="sentence-option">
@@ -35,19 +14,20 @@ export default function SentenceOption({ sentence, profileId, onReject }) {
           className={`btn-speak${isSpeaking ? ' speaking' : ''}`}
           onClick={() => speak(sentence)}
           disabled={isSpeaking}
-          aria-label={isSpeaking ? 'Speaking…' : 'Speak this sentence'}
+          aria-label={isSpeaking ? 'Speaking…' : `Speak: ${sentence}`}
         >
           <span className={`speak-icon${isSpeaking ? ' pulse' : ''}`} aria-hidden="true">🔊</span>
           {isSpeaking ? 'Speaking…' : 'Speak'}
           {hdActive && !isSpeaking && (
-            <span className="hd-badge" aria-label="HD Voice via ElevenLabs">HD</span>
+            <span className="hd-badge" title="HD voice by ElevenLabs">HD</span>
           )}
         </button>
         <button
           className={`btn-save${saved ? ' saved' : ''}`}
-          onClick={handleSave}
+          onClick={() => toggleSaved(sentence, profileId)}
+          aria-pressed={saved}
           aria-label={saved ? 'Remove from saved phrases' : 'Save this phrase'}
-          title={saved ? 'Saved — tap to remove' : 'Save phrase'}
+          title={saved ? 'Saved. Tap to remove.' : 'Save phrase'}
         >
           {saved ? '★' : '☆'}
         </button>

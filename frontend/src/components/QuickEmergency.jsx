@@ -11,23 +11,22 @@ const EMERGENCY_PHRASES = [
 ]
 
 export default function QuickEmergency() {
-  // Emergency phrases always use the neutral Jordan/Josh voice for maximum clarity —
-  // in a real emergency, voice personalization is secondary to being understood.
+  // Always the browser's own voice: it needs no network, so there is nothing to wait for.
+  // A tap also interrupts whatever else is playing.
   const { speaking, speak } = useTTS('jordan')
 
   return (
     <div className="quick-emergency" role="region" aria-label="Quick emergency phrases">
       <p className="quick-emergency-label">
         <span className="quick-emergency-icon" aria-hidden="true">🚨</span>
-        Quick Emergency — tap to speak instantly, no AI wait
+        Emergency: tap to speak now
       </p>
       <div className="quick-emergency-grid">
         {EMERGENCY_PHRASES.map((phrase, i) => (
           <motion.button
             key={phrase.label}
             className={`qe-btn${speaking === phrase.text ? ' qe-speaking' : ''}${phrase.fullWidth ? ' qe-full' : ''}`}
-            onClick={() => speak(phrase.text)}
-            disabled={speaking !== null && speaking !== phrase.text}
+            onClick={() => speak(phrase.text, { localOnly: true })}
             aria-label={`Emergency: ${phrase.label}`}
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}

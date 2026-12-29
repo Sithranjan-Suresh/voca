@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { useRef, useState } from 'react'
 import ProfileToggle from './components/ProfileToggle'
 import ContrastModeToggle from './components/ContrastModeToggle'
 import CategoryGrid from './components/CategoryGrid'
@@ -11,10 +10,12 @@ import QuickStartScenarios from './components/QuickStartScenarios'
 import SavedPhrases from './components/SavedPhrases'
 import QuickEmergency from './components/QuickEmergency'
 import AboutCard from './components/AboutCard'
+import { streamSentences } from './lib/generate'
 import './App.css'
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8001'
 const PROFILE_NAMES = { jordan: 'Jake', alex: 'Maria' }
+const SLOW_AFTER_MS = 5000
+const TIMEOUT_MS = 90000 // the free Render server can take about a minute to wake up
 
 export default function App() {
   const [activeProfileId, setActiveProfileId] = useState('jordan')
@@ -26,154 +27,108 @@ export default function App() {
   const [toast, setToast] = useState(null)
   const [showSplash, setShowSplash] = useState(true)
   const [streamingText, setStreamingText] = useState([])
-  const isFirstMount = useRef(true)
-  const isSwitchingProfile = useRef(false)
+  const [slow, setSlow] = useState(false)
   const trayRef = useRef(null)
   const resultRef = useRef(null)
-
-  // Auto-clear results and show toast on profile switch
-  useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false
-      return
-    }
-    if (isSwitchingProfile.current) {
-      isSwitchingProfile.current = false
-      return
-    }
-    setSentenceOptions([])
-    setGenerationStatus('idle')
-    setRejectedSentences([])
-    setStreamingText([])
-    const name = PROFILE_NAMES[activeProfileId] || activeProfileId
-    showToast(`Switched to ${name} — tap Generate to hear their voice`)
-  }, [activeProfileId])
+  const requestRef = useRef(null)
+  const toastTimer = useRef(null)
 
   function showToast(message) {
+    clearTimeout(toastTimer.current)
     setToast(message)
-    setTimeout(() => setToast(null), 3000)
+    toastTimer.current = setTimeout(() => setToast(null), 3000)
   }
 
-  function toggleConcept(id) {
-    setSelectedConceptIds(prev =>
-      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
-    )
+  function resetResults() {
+    requestRef.current?.abort()
+    setSentenceOptions([])
+    setStreamingText([])
+    setGenerationStatus('idle')
+  }
+
+  // Rejected sentences stay excluded until the selected ideas change.
+  function changeConcepts(next) {
+    setSelectedConceptIds(next)
+    setRejectedSentences([])
   }
 
   function deselectConcept(id) {
-    setSelectedConceptIds(prev => prev.filter(x => x !== id))
+    changeConcepts(selectedConceptIds.filter(x => x !== id))
+  }
+
+  function toggleConcept(id) {
+    if (selectedConceptIds.includes(id)) deselectConcept(id)
+    else changeConcepts([...selectedConceptIds, id])
   }
 
   function clearAll() {
-    setSelectedConceptIds([])
-    setSentenceOptions([])
-    setGenerationStatus('idle')
-    setRejectedSentences([])
-    setStreamingText([])
+    changeConcepts([])
+    resetResults()
   }
 
   function handleSelectScenario(conceptIds) {
-    setSelectedConceptIds(conceptIds)
-    setSentenceOptions([])
-    setGenerationStatus('idle')
-    setRejectedSentences([])
-    setStreamingText([])
+    changeConcepts(conceptIds)
+    resetResults()
     setTimeout(() => trayRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
   }
 
-  async function handleGenerate(excluded = [], profileOverride = null) {
-    setGenerationStatus('loading')
+  function handleProfileChange(profileId) {
+    if (profileId === activeProfileId) return
+    setActiveProfileId(profileId)
+    resetResults()
+    showToast(`Switched to ${PROFILE_NAMES[profileId]}`)
+  }
+
+  async function handleGenerate(excluded = rejectedSentences, profileId = activeProfileId) {
+    // Only the newest request may update the screen.
+    requestRef.current?.abort()
+    const controller = new AbortController()
+    requestRef.current = controller
+    const slowTimer = setTimeout(() => {
+      if (requestRef.current === controller) setSlow(true)
+    }, SLOW_AFTER_MS)
+    const timeout = setTimeout(() => controller.abort('timeout'), TIMEOUT_MS)
+
+    setSlow(false)
     setSentenceOptions([])
     setStreamingText([])
+    setGenerationStatus('loading')
 
     try {
-      const res = await fetch(`${API_BASE}/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          profile_id: profileOverride ?? activeProfileId,
-          concept_ids: selectedConceptIds,
-          excluded_sentences: excluded,
-        }),
+      const sentences = await streamSentences({
+        profileId,
+        conceptIds: selectedConceptIds,
+        excluded,
+        signal: controller.signal,
+        onPartial: partials => {
+          if (controller.signal.aborted) return
+          setStreamingText(partials)
+          setGenerationStatus('streaming')
+        },
       })
-
-      if (!res.ok) {
-        setGenerationStatus('error')
-        return
-      }
-
-      const contentType = res.headers.get('content-type') || ''
-
-      if (contentType.includes('text/event-stream') || res.body) {
-        const reader = res.body.getReader()
-        const decoder = new TextDecoder()
-        let buffer = ''
-        const sentences = []
-
-        setGenerationStatus('streaming')
-
-        while (true) {
-          const { done, value } = await reader.read()
-          if (done) break
-          buffer += decoder.decode(value, { stream: true })
-
-          const lines = buffer.split('\n')
-          buffer = lines.pop()
-
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const raw = line.slice(6).trim()
-              if (raw === '[DONE]') continue
-              try {
-                const parsed = JSON.parse(raw)
-                if (parsed.sentences) {
-                  setSentenceOptions(parsed.sentences)
-                  setGenerationStatus('success')
-                  setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
-                } else if (parsed.partial !== undefined) {
-                  const idx = parsed.index ?? 0
-                  sentences[idx] = parsed.partial
-                  setStreamingText([...sentences])
-                  setGenerationStatus('streaming')
-                }
-              } catch {}
-            }
-          }
-        }
-
-        if (buffer.trim()) {
-          try {
-            const data = JSON.parse(buffer.trim())
-            if (data.sentences) {
-              setSentenceOptions(data.sentences)
-              setGenerationStatus('success')
-            }
-          } catch {}
-        }
-      } else {
-        const data = await res.json()
-        setSentenceOptions(data.sentences || [])
-        setGenerationStatus('success')
-        setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
-      }
+      if (controller.signal.aborted) return
+      setSentenceOptions(sentences)
+      setGenerationStatus('success')
+      setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
     } catch {
-      setGenerationStatus('error')
+      const cancelled = controller.signal.aborted && controller.signal.reason !== 'timeout'
+      if (!cancelled) setGenerationStatus('error')
+    } finally {
+      clearTimeout(slowTimer)
+      clearTimeout(timeout)
     }
   }
 
   function handleReject(sentence) {
-    const newRejected = [...rejectedSentences, sentence]
-    setRejectedSentences(newRejected)
-    handleGenerate(newRejected)
+    const rejected = [...rejectedSentences, sentence]
+    setRejectedSentences(rejected)
+    handleGenerate(rejected)
   }
 
-  function handleRetry() {
-    handleGenerate(rejectedSentences)
-  }
-
-  function handleNewGeneration() {
-    setRejectedSentences([])
-    handleGenerate([])
+  function handleSwitchVoice() {
+    const next = activeProfileId === 'jordan' ? 'alex' : 'jordan'
+    setActiveProfileId(next)
+    handleGenerate(rejectedSentences, next)
   }
 
   return (
@@ -185,10 +140,10 @@ export default function App() {
         <header className="app-header">
           <div className="app-brand">
             <h1 className="app-title">Voca</h1>
-            <span className="app-tagline">When words don't come — Voca speaks.</span>
+            <span className="app-tagline">Tap ideas. Hear a sentence.</span>
           </div>
           <div className="header-controls">
-            <ProfileToggle activeProfileId={activeProfileId} onChange={setActiveProfileId} />
+            <ProfileToggle activeProfileId={activeProfileId} onChange={handleProfileChange} />
             <ContrastModeToggle enabled={contrastMode} onToggle={() => setContrastMode(v => !v)} />
           </div>
         </header>
@@ -209,29 +164,25 @@ export default function App() {
             <SelectionTray
               selectedConceptIds={selectedConceptIds}
               onDeselect={deselectConcept}
-              onGenerate={handleNewGeneration}
+              onGenerate={() => handleGenerate()}
               onClearAll={clearAll}
             />
           </div>
 
-          <SavedPhrases profileId={activeProfileId} />
+          <SavedPhrases profileId={activeProfileId} profileName={PROFILE_NAMES[activeProfileId]} />
 
           {generationStatus !== 'idle' && (
             <div ref={resultRef}>
             <GenerationResultPanel
               status={generationStatus}
+              slow={slow}
               sentences={sentenceOptions}
               streamingText={streamingText}
               activeProfileId={activeProfileId}
               profileNames={PROFILE_NAMES}
               onReject={handleReject}
-              onRetry={handleRetry}
-              onSwitchProfile={() => {
-                const nextProfile = activeProfileId === 'jordan' ? 'alex' : 'jordan'
-                isSwitchingProfile.current = true
-                setActiveProfileId(nextProfile)
-                setTimeout(() => handleGenerate(rejectedSentences, nextProfile), 50)
-              }}
+              onRetry={() => handleGenerate()}
+              onSwitchProfile={handleSwitchVoice}
             />
             </div>
           )}
