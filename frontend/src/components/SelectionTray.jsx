@@ -1,13 +1,9 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { CONCEPTS } from '../data/concepts'
-
-const EMERGENCY_IDS = new Set(['chest_pain', 'fall', 'help_me', 'call_emergency', 'cant_breathe'])
+import { CONCEPTS, canGenerate } from '../data/concepts'
 
 export default function SelectionTray({ selectedConceptIds, onDeselect, onGenerate, onClearAll }) {
   const selected = selectedConceptIds.map(id => CONCEPTS.find(c => c.id === id)).filter(Boolean)
-  const hasEmergency = selectedConceptIds.some(id => EMERGENCY_IDS.has(id))
-  const minRequired = hasEmergency ? 1 : 2
-  const canGenerate = selectedConceptIds.length >= minRequired
+  const ready = canGenerate(selectedConceptIds)
 
   return (
     <div className="selection-tray" role="region" aria-label="Selected concepts">
@@ -43,18 +39,17 @@ export default function SelectionTray({ selectedConceptIds, onDeselect, onGenera
             Clear
           </button>
         )}
-        {!canGenerate && selectedConceptIds.length > 0 && (
+        {!ready && selectedConceptIds.length > 0 && (
           <p className="tray-hint" role="status">
-            {hasEmergency ? 'Select at least 1 concept' : 'Select at least 2 ideas'}
+            Tap one more
           </p>
         )}
         <motion.button
-          className={`btn-generate${canGenerate ? ' btn-generate-ready' : ''}`}
+          className={`btn-generate${ready ? ' btn-generate-ready' : ''}`}
           onClick={onGenerate}
-          disabled={!canGenerate}
-          aria-disabled={!canGenerate}
-          whileHover={canGenerate ? { scale: 1.04, y: -2 } : {}}
-          whileTap={canGenerate ? { scale: 0.97, y: 2 } : {}}
+          disabled={!ready}
+          whileHover={ready ? { scale: 1.04, y: -2 } : {}}
+          whileTap={ready ? { scale: 0.97, y: 2 } : {}}
         >
           Generate ✦
         </motion.button>

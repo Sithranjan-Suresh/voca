@@ -33,20 +33,16 @@ export default function OnboardingSplash({ onDismiss }) {
 
   return (
     <div className={`splash-overlay${visible ? '' : ' splash-out'}`} onClick={handleDismiss}>
-      <div className="splash-card" onClick={e => e.stopPropagation()}>
+      <div className="splash-card">
         <div className="splash-icon" aria-hidden="true">🗣️</div>
         <h2 className="splash-title">Meet Voca</h2>
         <p className="splash-stat">
-          <strong>2.5 million Americans — 50 million worldwide</strong> live with aphasia — a
-          condition that leaves intent fully intact but makes producing words and sentences
-          nearly impossible.
+          <strong>More than 2 million Americans</strong> live with aphasia, usually after a
+          stroke or brain injury. They know what they want to say but struggle to find the words.
         </p>
         <p className="splash-body">
-          Imagine trying to say <em>"my chest hurts"</em> after a stroke — and not being able
-          to find the words. Existing AAC tools still require sentence construction: the very
-          thing aphasia makes hard.
-          <br /><br />
-          Voca inverts this. <strong>Tap a few concepts. Get your sentence. Speak.</strong>
+          Most communication apps still ask you to build the sentence yourself. With Voca you{' '}
+          <strong>tap a few ideas, pick a sentence, and it speaks for you.</strong>
         </p>
         <button className="splash-btn" onClick={handleDismiss}>
           Try Voca →

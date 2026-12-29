@@ -11,16 +11,16 @@ export default function AboutCard() {
       aria-label="About Voca"
     >
       <p className="about-stat">
-        <span className="about-stat-number">2.5M</span> Americans — <span className="about-stat-number">50M</span> worldwide — live with aphasia after stroke or brain injury.
+        More than <span className="about-stat-number">2 million</span> Americans live with aphasia,
+        usually after a stroke or brain injury.
       </p>
       <p className="about-body">
-        Imagine trying to say <em>"my chest hurts"</em> after a stroke — and not being able to find the words.
-        They know exactly what they want to say. Existing AAC tools still require sentence construction:
-        the very step aphasia makes impossible.
+        Imagine needing to say <em>"my chest hurts"</em> and not being able to find the words.
+        Most communication apps still ask you to put the sentence together, which is the part
+        aphasia makes hard.
       </p>
       <p className="about-differentiator">
-        Voca inverts this: tap a few concepts → get a complete, natural sentence → speak.
-        No typing. No sentence assembly. No friction.
+        Tap a few ideas and Voca writes the full sentence, then says it out loud.
       </p>
     </motion.div>
   )

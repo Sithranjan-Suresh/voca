@@ -1,126 +1,127 @@
-import os
 import json
+import logging
+import os
+import re
+
 from groq import Groq
 
+logger = logging.getLogger("voca.groq")
+
+DEFAULT_MODEL = "openai/gpt-oss-120b"
+DEFAULT_FALLBACK_MODEL = "openai/gpt-oss-20b"
+MAX_SENTENCES = 3
+
 _client = None
-
-
-def _get_client() -> Groq:
-    global _client
-    if _client is None:
-        _client = Groq(api_key=os.getenv("GROQ_API_KEY"))
-    return _client
 
 
 class GenerationError(Exception):
     pass
 
 
-def generate_sentences(prompt: str) -> list[str]:
-    """Non-streaming — used by tests."""
-    client = _get_client()
-    try:
-        response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.8,
-            max_tokens=300,
-            timeout=9,
-        )
-    except Exception as e:
-        raise GenerationError(f"Groq API call failed: {e}") from e
-
-    raw = response.choices[0].message.content.strip()
-    sentences = _parse_sentences(raw)
-    if not sentences:
-        raise GenerationError(f"Could not parse sentences from response: {raw!r}")
-    return sentences[:3]
+def _get_client() -> Groq:
+    global _client
+    if _client is None:
+        # Raises GroqError when GROQ_API_KEY is missing; callers turn that into a clean error.
+        _client = Groq(max_retries=1)
+    return _client
 
 
-def stream_sentences(prompt: str):
-    """
-    True progressive streaming: emits each sentence the moment Groq finishes
-    generating it. The model outputs numbered lines (1. 2. 3.); we detect
-    completed lines from the token stream and push them immediately — no
-    artificial delays, real latency drives the reveal.
-    """
-    client = _get_client()
-    try:
-        stream = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[{"role": "user", "content": prompt}],
-            temperature=0.8,
-            max_tokens=300,
-            timeout=15,
-            stream=True,
-        )
-    except Exception as e:
-        yield f"data: {json.dumps({'error': str(e)})}\n\n"
-        return
+def _models() -> list[str]:
+    """Primary model, then a fallback in case Groq retires or overloads the primary."""
+    models = [
+        os.getenv("GROQ_MODEL") or DEFAULT_MODEL,
+        os.getenv("GROQ_FALLBACK_MODEL") or DEFAULT_FALLBACK_MODEL,
+    ]
+    return list(dict.fromkeys(models))
 
+
+def _open_stream(prompt: str, model: str):
+    options = {}
+    if model.startswith("openai/gpt-oss"):
+        # Reasoning models: keep thinking short and out of the output.
+        options = {"reasoning_effort": "low", "include_reasoning": False}
+    return _get_client().chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.8,
+        max_completion_tokens=1024,
+        timeout=15,
+        stream=True,
+        **options,
+    )
+
+
+def _parse_line(line: str) -> str | None:
+    """'1. "Hello."' -> 'Hello.'; None when the line is not a numbered sentence."""
+    match = re.match(r"^\s*[1-9][.)]\s*(.+)$", line)
+    if not match:
+        return None
+    return match.group(1).strip().strip('"“”').strip() or None
+
+
+def _normalize(sentence: str) -> str:
+    return re.sub(r"[^\w\s]", "", sentence.replace("’", "'")).casefold().strip()
+
+
+def _iter_lines(stream):
     buffer = ""
-    sentences = []
+    for chunk in stream:
+        if not chunk.choices:
+            continue
+        buffer += chunk.choices[0].delta.content or ""
+        while "\n" in buffer:
+            line, buffer = buffer.split("\n", 1)
+            yield line
+    if buffer:
+        yield buffer
 
-    try:
-        for chunk in stream:
-            token = chunk.choices[0].delta.content or ""
-            buffer += token
 
-            # Flush completed lines as they arrive
-            while "\n" in buffer:
-                line, buffer = buffer.split("\n", 1)
-                line = line.strip()
-                if not line:
+def iter_sentences(prompt: str, excluded: list[str] | None = None):
+    """
+    Yield up to three sentences, each as soon as the model finishes its line.
+
+    Rejected sentences and duplicates are dropped here, so the no-repeat promise
+    does not depend on the model following instructions. If a model fails or gives
+    nothing usable, the next one is tried. Raises GenerationError if none works.
+    """
+    seen = {_normalize(s) for s in excluded or []}
+    count = 0
+
+    for model in _models():
+        try:
+            for line in _iter_lines(_open_stream(prompt, model)):
+                sentence = _parse_line(line)
+                if not sentence or _normalize(sentence) in seen:
                     continue
-                for i, prefix in enumerate(["1.", "2.", "3."]):
-                    if line.startswith(prefix):
-                        text = line[len(prefix):].strip().strip('"').strip("'")
-                        if text:
-                            sentences.append(text)
-                            yield f"data: {json.dumps({'index': i, 'partial': text})}\n\n"
-                        break
-    except Exception as e:
-        yield f"data: {json.dumps({'error': str(e)})}\n\n"
-        return
+                seen.add(_normalize(sentence))
+                count += 1
+                yield sentence
+                if count == MAX_SENTENCES:
+                    return
+        except Exception as e:
+            logger.warning("Generation with %s failed: %s", model, e)
+        if count:
+            return
 
-    # Handle final line with no trailing newline
-    if buffer.strip():
-        line = buffer.strip()
-        for i, prefix in enumerate(["1.", "2.", "3."]):
-            if line.startswith(prefix):
-                text = line[len(prefix):].strip().strip('"').strip("'")
-                if text:
-                    sentences.append(text)
-                    yield f"data: {json.dumps({'index': i, 'partial': text})}\n\n"
-                break
+    raise GenerationError("No model returned a usable sentence")
 
-    if sentences:
-        yield f"data: {json.dumps({'sentences': sentences[:3]})}\n\n"
-    else:
-        yield f"data: {json.dumps({'error': 'parse_failed'})}\n\n"
+
+def generate_sentences(prompt: str, excluded: list[str] | None = None) -> list[str]:
+    return list(iter_sentences(prompt, excluded))
+
+
+def stream_sentences(prompt: str, excluded: list[str] | None = None):
+    """Server-sent events: one `partial` per sentence, then the full list, then [DONE]."""
+    sentences = []
+    try:
+        for sentence in iter_sentences(prompt, excluded):
+            sentences.append(sentence)
+            yield _event({"index": len(sentences) - 1, "partial": sentence})
+        yield _event({"sentences": sentences})
+    except GenerationError:
+        yield _event({"error": "generation_failed"})
     yield "data: [DONE]\n\n"
 
 
-def _parse_sentences(raw: str) -> list[str]:
-    # Primary: numbered list format (1. 2. 3.)
-    lines = []
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        for prefix in ["1.", "2.", "3.", "1)", "2)", "3)"]:
-            if line.startswith(prefix):
-                lines.append(line[len(prefix):].strip().strip('"').strip("'"))
-                break
-    if lines:
-        return lines
-
-    # Fallback: JSON array
-    try:
-        data = json.loads(raw)
-        if isinstance(data, list) and all(isinstance(s, str) for s in data):
-            return [s.strip() for s in data if s.strip()]
-    except json.JSONDecodeError:
-        pass
-
-    return []
+def _event(data: dict) -> str:
+    return f"data: {json.dumps(data)}\n\n"

@@ -70,7 +70,6 @@ export const CONCEPTS = [
 export const CATEGORIES = ["Emergency", "Basics", "People", "Food", "Places", "Needs", "Health", "Emotions", "Body"]
 
 // SVG path data for category tiles (24×24 viewBox, stroke-based)
-// SVG path strings for the 7 category tiles
 export const CATEGORY_SVGS = {
   Basics:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
   Emergency: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
@@ -88,5 +87,12 @@ export const CONCEPTS_BY_CATEGORY = CATEGORIES.reduce((acc, cat) => {
   return acc
 }, {})
 
-// Backwards-compat alias — remove once Vite module cache clears
-export const CATEGORY_ICONS = CATEGORY_SVGS
+// One tap is enough in these categories; everything else needs two. The API enforces the same rule.
+const SINGLE_TAP_CATEGORIES = ["Emergency", "Basics"]
+
+export function canGenerate(conceptIds) {
+  const singleTap = CONCEPTS.some(
+    c => conceptIds.includes(c.id) && SINGLE_TAP_CATEGORIES.includes(c.category)
+  )
+  return conceptIds.length >= (singleTap ? 1 : 2)
+}

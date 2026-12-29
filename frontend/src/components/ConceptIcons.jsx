@@ -8,6 +8,16 @@ export const CONCEPT_ICONS = {
   call_emergency: <svg viewBox="0 0 24 24" {...s}><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.7 12.5a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.61 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6 6l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 17z"/><line x1="18" y1="2" x2="18" y2="8"/><line x1="15" y1="5" x2="21" y2="5"/></svg>,
   cant_breathe:   <svg viewBox="0 0 24 24" {...s}><path d="M12 3c-4 0-7 2.5-7 6 0 2 1 3.5 2.5 4.5C9 14.5 9 16 9 17a3 3 0 0 0 6 0c0-1 0-2.5 1.5-3.5C18 12.5 19 11 19 9c0-3.5-3-6-7-6z"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/><path d="M9 13h6"/></svg>,
 
+  // Basics
+  yes:       <svg viewBox="0 0 24 24" {...s}><path d="M4 12.5l5.5 5.5L20 6.5"/></svg>,
+  no:        <svg viewBox="0 0 24 24" {...s}><path d="M6 6l12 12M18 6L6 18"/></svg>,
+  please:    <svg viewBox="0 0 24 24" {...s}><path d="M12 3L6 13v5l4 3h4l4-3v-5L12 3z"/><path d="M12 3v18"/></svg>,
+  thank_you: <svg viewBox="0 0 24 24" {...s}><path d="M21 12a8 8 0 0 1-8 8H4l2-3.5A8 8 0 1 1 21 12z"/><path d="M13 15.5s-3.5-2-3.5-4.2a1.8 1.8 0 0 1 3.5-.6 1.8 1.8 0 0 1 3.5.6c0 2.2-3.5 4.2-3.5 4.2z"/></svg>,
+  stop:      <svg viewBox="0 0 24 24" {...s}><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8 12h8"/></svg>,
+  wait:      <svg viewBox="0 0 24 24" {...s}><path d="M7 3h10M7 21h10M8 3v4l4 5 4-5V3M8 21v-4l4-5 4 5v4"/></svg>,
+  more:      <svg viewBox="0 0 24 24" {...s}><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>,
+  again:     <svg viewBox="0 0 24 24" {...s}><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 4v4.5h-4.5"/></svg>,
+
   // People
   friend:    <svg viewBox="0 0 24 24" {...s}><circle cx="9" cy="7" r="3"/><circle cx="16" cy="7" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6h.5"/><path d="M10.5 14H14c3.3 0 6 2.7 6 6"/></svg>,
   doctor:    <svg viewBox="0 0 24 24" {...s}><circle cx="12" cy="7" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="19" cy="17" r="3"/><line x1="19" y1="15" x2="19" y2="19"/><line x1="17" y1="17" x2="21" y2="17"/></svg>,

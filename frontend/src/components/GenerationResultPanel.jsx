@@ -8,7 +8,7 @@ const panelAnim = {
 }
 
 export default function GenerationResultPanel({
-  status, sentences, streamingText, activeProfileId, profileNames, onReject, onRetry, onSwitchProfile
+  status, slow, sentences, streamingText, activeProfileId, profileNames, onReject, onRetry, onSwitchProfile
 }) {
   const profileLabel = profileNames?.[activeProfileId] || activeProfileId
   const otherProfileId = activeProfileId === 'jordan' ? 'alex' : 'jordan'
@@ -18,31 +18,23 @@ export default function GenerationResultPanel({
     return (
       <motion.div {...panelAnim} className="result-panel result-loading" role="status" aria-live="polite">
         <div className="spinner" aria-hidden="true" />
-        <p>Generating in {profileLabel}'s voice…</p>
+        <p>{slow ? 'Waking up the server. This can take a minute…' : `Writing it the way ${profileLabel} would say it…`}</p>
       </motion.div>
     )
   }
 
   if (status === 'streaming') {
-    const displaySentences = streamingText.length > 0 ? streamingText : sentences
     return (
       <motion.div {...panelAnim} className="result-panel" role="region" aria-live="polite">
         <div className="result-label-row">
           <span className="profile-voice-badge">In {profileLabel}'s voice</span>
-          <span className="result-subline">Reconstructed from your concepts — not predicted text</span>
+          <span className="result-subline">Written from the ideas you tapped</span>
         </div>
-        {displaySentences.map((s, i) => (
+        {streamingText.map((s, i) => (
           <div key={i} className="sentence-option sentence-streaming">
             <p className="sentence-text">{s}<span className="cursor-blink" aria-hidden="true">|</span></p>
           </div>
         ))}
-        {displaySentences.length === 0 && (
-          <div className="sentence-option sentence-streaming">
-            <p className="sentence-text sentence-placeholder">
-              <span className="cursor-blink" aria-hidden="true">|</span>
-            </p>
-          </div>
-        )}
       </motion.div>
     )
   }
@@ -61,7 +53,7 @@ export default function GenerationResultPanel({
       <motion.div {...panelAnim} className="result-panel" role="region" aria-label="Generated sentences" aria-live="polite">
         <div className="result-label-row">
           <span className="profile-voice-badge">In {profileLabel}'s voice</span>
-          <span className="result-subline">Reconstructed from your concepts — not predicted text</span>
+          <span className="result-subline">Written from the ideas you tapped</span>
         </div>
         {onSwitchProfile && (
           <button className="btn-switch-profile" onClick={onSwitchProfile}>

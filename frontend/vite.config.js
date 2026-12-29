@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Voca — AAC for Aphasia',
+        name: 'Voca: speech help for aphasia',
         short_name: 'Voca',
-        description: 'Tap a few concepts. Get a complete sentence. Speak — communication for people with aphasia.',
+        description: 'Tap a few ideas and Voca writes the full sentence and says it out loud.',
         theme_color: '#7c3aed',
         background_color: '#ffffff',
         display: 'standalone',
