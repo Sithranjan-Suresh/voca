@@ -3,7 +3,7 @@ PROFILES = {
         "id": "alex",
         "display_name": "Maria",
         "subtitle": "Formal · Stroke survivor",
-        "phrasing_style": "formal, complete sentences, polite — like dictating a professional letter. Always use full words, no contractions. Address people by role. Sound measured and deliberate.",
+        "phrasing_style": "formal, complete sentences, polite, like dictating a professional letter. Always use full words, no contractions. Address people by role. Sound measured and deliberate.",
         "common_contact": "my physical therapist Dr. Patel",
         "sample_phrases": [
             "I would appreciate some assistance with that, if it is not too much trouble.",
@@ -17,7 +17,7 @@ PROFILES = {
         "id": "jordan",
         "display_name": "Jake",
         "subtitle": "Casual · TBI recovery",
-        "phrasing_style": "very casual, short, direct — like a 30-year-old texting a friend. Use contractions, drop filler words, keep it punchy. Never use formal language.",
+        "phrasing_style": "very casual, short, direct, like a 30-year-old texting a friend. Use contractions, drop filler words, keep it punchy. Never use formal language.",
         "common_contact": "my buddy Marcus",
         "sample_phrases": [
             "Hey can you help me out real quick?",

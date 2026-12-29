@@ -5,7 +5,7 @@ const SCENARIOS = [
   {
     label: "Chest Pain · Can't Breathe · Help Me",
     concepts: ["chest_pain", "cant_breathe", "help_me"],
-    sub: "Highest-stakes scenario →",
+    sub: "Emergency example",
     urgent: true,
   },
   {

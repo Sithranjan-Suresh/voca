@@ -56,7 +56,15 @@ def _parse_line(line: str) -> str | None:
     match = re.match(r"^\s*[1-9][.)]\s*(.+)$", line)
     if not match:
         return None
-    return match.group(1).strip().strip('"“”').strip() or None
+    return _plain_dashes(match.group(1).strip().strip('"“”').strip()) or None
+
+
+def _plain_dashes(sentence: str) -> str:
+    """Models like em dashes even when told not to. 'Home \u2014 now.' -> 'Home, now.'"""
+    sentence = re.sub(r"(?<=\d)\s*[\u2012-\u2015]\s*(?=\d)", " to ", sentence)
+    sentence = re.sub(r"\s*(?:[\u2012-\u2015]|--+|\s-(?=\s))\s*", ", ", sentence)
+    sentence = re.sub(r"([,.!?;:]),", r"\1", sentence)
+    return re.sub(r",\s*([.!?])", r"\1", sentence).strip(" ,")
 
 
 def _normalize(sentence: str) -> str:

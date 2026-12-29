@@ -6,7 +6,7 @@ const EMERGENCY_PHRASES = [
   { label: "Can't Breathe", text: "I can't breathe. Please call 911 immediately." },
   { label: 'Help Me',       text: 'Help! I need immediate assistance. Please hurry.' },
   { label: 'I Fell',        text: "I've fallen and I need help getting up." },
-  // Call 911 spans full width — most critical phrase gets the most prominent button
+  // Call 911 spans full width because it matters most
   { label: '📞 Call 911',   text: 'Please call 911 right now. This is an emergency.', fullWidth: true },
 ]
 

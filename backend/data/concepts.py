@@ -1,12 +1,12 @@
 CONCEPTS = [
-    # Emergency (first — highest-stakes use case)
+    # Emergency (first, because it matters most)
     {"id": "chest_pain", "label": "Chest Pain", "category": "Emergency", "icon": "chest_pain"},
     {"id": "fall", "label": "Fall", "category": "Emergency", "icon": "fall"},
     {"id": "help_me", "label": "Help Me", "category": "Emergency", "icon": "help_me"},
     {"id": "call_emergency", "label": "Call 911", "category": "Emergency", "icon": "call_emergency"},
     {"id": "cant_breathe", "label": "Can't Breathe", "category": "Emergency", "icon": "cant_breathe"},
 
-    # Basics — highest-frequency AAC vocabulary
+    # Basics: the words people use most
     {"id": "yes",       "label": "Yes",       "category": "Basics", "icon": "yes"},
     {"id": "no",        "label": "No",        "category": "Basics", "icon": "no"},
     {"id": "please",    "label": "Please",    "category": "Basics", "icon": "please"},
