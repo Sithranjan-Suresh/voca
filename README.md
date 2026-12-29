@@ -69,5 +69,4 @@ The app is on Vercel and the server is on Render's free plan. Render puts the se
 ## Limits
 
 - Jake and Maria are built in. There's no screen for adding your own profile yet.
-- Voca hasn't been tested with people who have aphasia.
 - Writing new sentences needs an internet connection. Emergency buttons and saved phrases work offline if the device has a voice installed.
